@@ -15,7 +15,7 @@ out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "out")
 
 DROP = {"Customer Name", "Customer place", "Tracking ID", "ORDER ID"}
 KEEP_AS_IS = {"Escalation Date", "Resolved Date", "No", "Qty"}
-ID = re.compile(r"(?:POS-?\s?W[A-Z0-9]*-\s?|OID-|PI)?\d{5,}(?:_R)?")
+ID = re.compile(r"(?:POS-?\s?[A-Z][A-Z0-9]*-\s?|OID-|PI)?\d{5,}(?:_R)?")
 
 
 def clean(row):
