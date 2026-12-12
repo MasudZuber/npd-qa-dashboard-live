@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPD QA – Complaint &amp; RCA Dashboard</title>
+<style>
+  :root {
+    --color-bg: #ffffff; --color-fg: #1f1e1d; --color-fg-muted: #6b6a66; --color-panel: #faf9f6; --color-border-line: #e5e3dc;
+    --color-ok: #2f7d4f; --color-bad: #c0392b; --color-warn: #c98a12;
+    --cds-chart-grid: #ecebe6; --cds-chart-axis: #c9c7bf; --cds-chart-muted: #b9b7ae; --cds-text-secondary: #6b6a66;
+    --cds-surface-popover: #ffffff; --cds-border: #e5e3dc; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.08);
+    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 14px; --cds-gap-lg: 22px;
+    --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-radius: 8px;
+    --cds-font-size-title: 26px; --cds-font-size-body: 14px; --cds-font-size-caption: 12px; --cds-font-weight-medium: 600;
+    --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --color-bg: #1c1b19; --color-fg: #ecebe6; --color-fg-muted: #a3a19a; --color-panel: #252420; --color-border-line: #3a3833;
+      --cds-chart-grid: #33312c; --cds-chart-axis: #4a4842; --cds-chart-muted: #5d5b55; --cds-text-secondary: #a3a19a;
+      --cds-surface-popover: #2b2a26; --cds-border: #3a3833; }
+  }
+  body { margin: 0; background: var(--color-bg); padding: 24px clamp(12px, 3vw, 40px) 48px; }
+  .dash-select { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); }
+  [hidden] { display: none !important; }
+  .dash-skeleton { opacity: .4; }
+  .stamp { font-size: 12px; color: var(--color-fg-muted); margin-top: 6px; }
+
+  .qa { --qa-solved: var(--color-ok); --qa-pending: var(--color-bad); --qa-prog: var(--color-warn);
+        font-family: var(--font-anthropic-sans); color: var(--color-fg); display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .qa h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .qa h2 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+  .qa .lede { font-size: var(--cds-font-size-body); margin: var(--cds-gap-xs) 0 0; max-width: 72ch; line-height: 1.5; color: var(--color-fg-muted); }
+  .qa .lede b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .qa .hint { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); }
+
+  .qa .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--cds-gap-sm); align-items: end;
+                 background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); }
+  .qa .filters label { display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-width: 0; }
+  .qa .filters select { width: 100%; }
+  .qa .btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 7px 12px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line);
+             background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
+  .qa .btn:hover { border-color: var(--color-fg-muted); }
+
+  .qa .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
+  .qa .tab { font: inherit; font-size: var(--cds-font-size-body); background: none; border: none; border-bottom: 2px solid transparent; color: var(--color-fg-muted);
+             padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .qa .tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .qa .panel { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+
+  .qa .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--cds-gap-md); }
+  .qa .tile { font: inherit; text-align: left; color: inherit; cursor: pointer; background: var(--color-panel); border: 1px solid var(--color-border-line);
+              border-left: 4px solid var(--tile-c, var(--color-border-line)); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); min-width: 0; }
+  .qa .tile:hover { border-color: var(--color-fg-muted); border-left-color: var(--tile-c, var(--color-fg-muted)); }
+  .qa .tile[aria-pressed="true"] { outline: 2px solid var(--tile-c, var(--color-fg)); outline-offset: -1px; }
+  .qa .tile .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .qa .tile .num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .qa .tile .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .qa .t-solved { --tile-c: var(--qa-solved); } .qa .t-pending { --tile-c: var(--qa-pending); } .qa .t-prog { --tile-c: var(--qa-prog); }
+
+  .qa .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .qa .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--cds-gap-md); }
+  .qa .chart { position: relative; width: 100%; min-height: 180px; }
+  .qa .chart svg { display: block; width: 100%; overflow: visible; }
+  .qa .chart text { font-size: 11px; fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+  .qa .chart .val { fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .qa .chart .clickable { cursor: pointer; }
+  .qa .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover);
+             border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; }
+  .qa .legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .qa .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .qa .sw-solved { background: var(--qa-solved); } .qa .sw-pending { background: var(--qa-pending); } .qa .sw-prog { background: var(--qa-prog); }
+  .qa .head-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cds-gap-sm); flex-wrap: wrap; margin-bottom: var(--cds-gap-sm); }
+  .qa .head-row h2 { margin: 0; }
+
+  .qa .tw { overflow-x: auto; max-width: 100%; }
+  .qa .tw.tall { max-height: 560px; overflow-y: auto; }
+  .qa table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .qa th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 7px 8px; border-bottom: 1px solid var(--color-border-line);
+           white-space: nowrap; position: sticky; top: 0; background: var(--color-panel); z-index: 1; }
+  .qa td { padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .qa td.n, .qa th.n { text-align: right; }
+  .qa td.wrap { min-width: 200px; max-width: 420px; white-space: pre-line; }
+  .qa td.bad { color: var(--qa-pending); font-weight: var(--cds-font-weight-medium); }
+  .qa .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap;
+              background: color-mix(in srgb, var(--pc) 14%, transparent); color: var(--pc); }
+  .qa .pill.Solved { --pc: var(--qa-solved); } .qa .pill.Pending { --pc: var(--qa-pending); } .qa .pill.prog { --pc: var(--qa-prog); }
+  .qa .mini { display: flex; height: 8px; width: 90px; border-radius: 4px; overflow: hidden; background: var(--cds-chart-grid); }
+  .qa .mini span { display: block; height: 100%; }
+  .qa .heat td.c { text-align: center; min-width: 48px; font-variant-numeric: tabular-nums; }
+  .qa .heat th { white-space: normal; min-width: 72px; vertical-align: bottom; }
+  .qa .empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
+  .qa details summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .qa details ul { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.6; padding-left: 18px; }
+
+  @media print {
+    .qa .tabs, .qa .btn { display: none; }
+    .qa .panel { break-before: page; }
+    .qa .tw.tall { max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="qa">
+  <header id="top">
+    <h1>NPD QA – Complaint &amp; RCA Dashboard</h1>
+    <p class="lede" id="takeaway">
+      <b data-draw="t-total">—</b> complaints ·
+      <b data-draw="t-solved">—</b> solved ·
+      <b data-draw="t-open">—</b> still open.
+      Biggest root cause: <b data-draw="t-cause">—</b>
+      (<b data-draw="t-share">—</b>%).
+    </p>
+    <div class="stamp">Data built: <span id="built-at">—</span> · from the NPD - QA (RCA) Google Sheet and EasyEcom</div>
+  </header>
+
+  <div class="filters" id="filters">
+    <label>Month<select class="dash-select" data-draw="f-month" aria-label="Month"></select></label>
+    <label>Category<select class="dash-select" data-draw="f-category" aria-label="Category"></select></label>
+    <label>Product<select class="dash-select" data-draw="f-product" aria-label="Product"></select></label>
+    <label>Vendor<select class="dash-select" data-draw="f-vendor" aria-label="Vendor"></select></label>
+    <label>Root cause<select class="dash-select" data-draw="f-cause" aria-label="Root cause"></select></label>
+    <label>Status<select class="dash-select" data-draw="f-status" aria-label="Status"></select></label>
+    <button class="btn" type="button" id="reset">Clear filters</button>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" type="button" data-tab="sales" aria-selected="false">Sales vs complaints</button>
+    <button class="tab" role="tab" type="button" data-tab="rca" aria-selected="false">Root cause</button>
+    <button class="tab" role="tab" type="button" data-tab="products" aria-selected="false">Products &amp; vendors</button>
+    <button class="tab" role="tab" type="button" data-tab="open" aria-selected="false">Open cases</button>
+    <button class="tab" role="tab" type="button" data-tab="capa" aria-selected="false">Actions (CAPA)</button>
+    <button class="tab" role="tab" type="button" data-tab="raw" aria-selected="false">Raw data</button>
+  </div>
+
+  <section class="panel" id="overview" role="tabpanel">
+    <div class="tiles">
+      <button class="tile" type="button" data-status="" id="tile-total"><div class="lbl">Total complaints</div><div class="num" data-draw="k-total">—</div><div class="note">Click a tile to filter</div></button>
+      <button class="tile t-solved" type="button" data-status="Solved" id="tile-solved"><div class="lbl">Solved</div><div class="num" data-draw="k-solved">—</div><div class="note"><span data-draw="k-solvedpct">—</span>% closed</div></button>
+      <button class="tile t-pending" type="button" data-status="Pending" id="tile-pending"><div class="lbl">Pending</div><div class="num" data-draw="k-pending">—</div><div class="note">Marked pending</div></button>
+      <button class="tile t-prog" type="button" data-status="In progress" id="tile-prog"><div class="lbl">In progress</div><div class="num" data-draw="k-prog">—</div><div class="note">Status not marked yet</div></button>
+      <button class="tile" type="button" id="tile-rate" data-goto="sales"><div class="lbl">Complaint rate</div><div class="num" data-draw="k-rate">—</div><div class="note">of <span data-draw="k-rate-units">—</span> units sold</div></button>
+      <div class="tile t-pending" id="tile-aged" style="cursor: default"><div class="lbl">Open over 15 days</div><div class="num" data-draw="k-aged">—</div><div class="note">Avg open <span data-draw="k-age">—</span> days</div></div>
+    </div>
+    <div class="card" id="ov-sales">
+      <div class="head-row"><h2>Sales vs complaints (EasyEcom)</h2><button class="btn" type="button" data-goto="sales">See product-wise →</button></div>
+      <p class="lede" style="margin: 0 0 var(--cds-gap-sm)">
+        <b data-draw="ov-units">—</b> units sold for
+        <b data-draw="ov-value">—</b>; out of these,
+        <b data-draw="ov-comp">—</b> complaints, a complaint rate of
+        <b data-draw="ov-rate">—</b>.
+      </p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Category</th><th class="n">Units sold</th><th class="n">Sales value</th><th class="n">Complaints</th><th class="n">Open</th><th class="n">Complaint %</th></tr></thead>
+          <tbody data-draw="tb-ov-cat"></tbody>
+        </table>
+      </div>
+      <p class="hint" style="margin: var(--cds-gap-sm) 0 0">Beds, bedside tables and recliners from EasyEcom, all channels, without stock transfers and cancellations. Complaint % = complaints ÷ units sold; 5% or more in red.</p>
+    </div>
+    <div class="grid2">
+      <div class="card" id="trend">
+        <div class="head-row"><h2>Complaints by month</h2>
+          <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+        <div class="chart" data-draw="c-month"></div>
+      </div>
+      <div class="card" id="top-causes">
+        <div class="head-row"><h2>Top root causes</h2>
+          <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+        <div class="chart" data-draw="c-cause-top"></div>
+      </div>
+    </div>
+    <div class="card" id="resolution">
+      <h2>How complaints were resolved</h2>
+      <div class="chart" data-draw="c-resolution" style="min-height: 120px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="sales" role="tabpanel" hidden>
+    <p class="hint">Sales from EasyEcom: beds, bedside tables and recliners, excluding stock transfers and cancelled orders. A bed shipped in 2–3 boxes counts once. Complaint rate = complaints ÷ units sold. Sales follow the month, category and product filters only.</p>
+    <div class="tiles">
+      <div class="tile" id="tile-units"><div class="lbl">Units sold</div><div class="num" data-draw="s-units">—</div><div class="note"><span data-draw="s-orders">—</span> orders</div></div>
+      <div class="tile" id="tile-value"><div class="lbl">Sales value</div><div class="num" data-draw="s-value">—</div><div class="note">Selling price incl. GST</div></div>
+      <div class="tile t-pending" id="tile-scomp"><div class="lbl">Complaints</div><div class="num" data-draw="s-complaints">—</div><div class="note">On beds, bedside tables, recliners</div></div>
+      <div class="tile t-pending" id="tile-srate"><div class="lbl">Complaint rate</div><div class="num" data-draw="s-rate">—</div><div class="note">Complaints per 100 units sold</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="rate-category">
+        <h2>Complaint rate by category</h2>
+        <p class="hint">Label: complaints of units sold.</p>
+        <div class="chart" data-draw="c-rate-cat" style="min-height: 110px"></div>
+      </div>
+      <div class="card" id="rate-month">
+        <h2>By month</h2>
+        <p class="hint">Complaints logged in a month vs units sold that month. Complaints usually come a few days or weeks after delivery, so the latest month runs high.</p>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Month</th><th class="n">Units sold</th><th class="n">Sales</th><th class="n">Complaints</th><th class="n">Rate</th></tr></thead>
+            <tbody data-draw="tb-rate-month"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="rate-product">
+      <h2>Complaint rate by product</h2>
+      <div class="chart" data-draw="c-rate-prod"></div>
+    </div>
+    <div class="card" id="rate-product-table">
+      <h2>Product-wise sales and complaints</h2>
+      <p class="hint">Rates of 5% or more in red. Complaints without a product in the log show no rate.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Product</th><th>Category</th><th class="n">Units sold</th><th class="n">Sales</th><th class="n">Complaints</th><th class="n">Open</th><th class="n">Rate</th></tr></thead>
+          <tbody data-draw="tb-rate-prod"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="rca" role="tabpanel" hidden>
+    <div class="grid2">
+      <div class="card" id="pareto">
+        <div class="head-row"><h2>Root causes (Pareto)</h2>
+          <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+        <p class="hint">Label shows share and running share. Click a bar to filter the whole page.</p>
+        <div class="chart" data-draw="c-cause"></div>
+      </div>
+      <div class="card" id="owner">
+        <div class="head-row"><h2>Which team owns the cause</h2>
+          <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+        <p class="hint">Root cause mapped to the area that has to fix it.</p>
+        <div class="chart" data-draw="c-owner"></div>
+      </div>
+    </div>
+    <div class="card" id="heatmap">
+      <h2>Product × root cause</h2>
+      <p class="hint">Number of complaints. Darker = more.</p>
+      <div class="tw" data-draw="c-heat"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="products" role="tabpanel" hidden>
+    <div class="card" id="product-chart">
+      <div class="head-row"><h2>Complaints by product</h2>
+        <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+      <p class="hint">Click a bar to filter the whole page to that product.</p>
+      <div class="chart" data-draw="c-product"></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="product-table">
+        <h2>Product scorecard</h2>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Product</th><th class="n">Total</th><th class="n">Open</th><th class="n">Full repl.</th><th>Top root cause</th></tr></thead>
+            <tbody data-draw="tb-product"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" id="vendor-table">
+        <h2>Vendor scorecard</h2>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Vendor</th><th class="n">Total</th><th class="n">Open</th><th class="n">Solved %</th><th>Top root cause</th></tr></thead>
+            <tbody data-draw="tb-vendor"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="open" role="tabpanel" hidden>
+    <div class="card" id="ageing">
+      <h2>How long open complaints have waited</h2>
+      <div class="chart" data-draw="c-ageing" style="min-height: 140px"></div>
+    </div>
+    <div class="card" id="open-table">
+      <h2>Open complaints – oldest first</h2>
+      <p class="hint">Age over 15 days in red.</p>
+      <div class="tw tall">
+        <table>
+          <thead><tr><th>No</th><th>Status</th><th class="n">Age (days)</th><th>Escalated</th><th>Product</th><th>Root cause</th><th>Vendor</th><th>Action taken</th></tr></thead>
+          <tbody data-draw="tb-open"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="capa" role="tabpanel" hidden>
+    <p class="hint">From the RCA for Cx Complaint tab and the product feedback in Raw Sheet. The filters above don't apply here.</p>
+    <div class="card" id="capa-table">
+      <h2>Corrective actions on escalations</h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Ref</th><th>Category</th><th>Root cause group</th><th>Issue</th><th>Corrective action</th><th>Implemented</th></tr></thead>
+          <tbody data-draw="tb-capa"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" id="feedback-table">
+      <h2>Product feedback issues &amp; actions</h2>
+      <div class="tw tall">
+        <table>
+          <thead><tr><th>Ref</th><th>Product</th><th>Issue</th><th class="n">Customers</th><th>What customers reported</th><th>RCA / action</th><th>Owner</th><th>Month</th></tr></thead>
+          <tbody data-draw="tb-fb"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="raw" role="tabpanel" hidden>
+    <div class="card" id="raw-table">
+      <h2>Raw data – CE Team x Escalations</h2>
+      <p class="hint">Every row and column of the tab exactly as logged. Not filtered or cleaned.</p>
+      <div class="tw tall">
+        <table>
+          <thead><tr></tr></thead>
+          <tbody data-draw="tb-raw"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <details id="definitions">
+    <summary>How the figures are worked out</summary>
+    <ul>
+      <li><b>Complaint</b>: a row in CE Team x Escalations with at least an email subject, category, SKU, date, issue, order ID, RCA or action filled in. Rows with only a serial number are skipped.</li>
+      <li><b>Solved</b>: Final Status is "done" or "resolved". <b>Pending</b>: Final Status (or Remarks) is "pending". <b>In progress</b>: anything else – logged, but Final Status not marked yet.</li>
+      <li><b>Age</b>: days from Escalation Date to today for open complaints.</li>
+      <li><b>Month</b>: the Month column ("0ct" and "N0V" read as Oct and Nov). An Escalation Date more than a month away from it is treated as a typo and left out of ageing.</li>
+      <li><b>Root cause</b>: keywords in RCA Status – transit / intragate / handling → In-transit damage; wrong or miss dispatch → Wrong dispatch; moisture / wet → Moisture; missing / packing / hardware → Missing parts; manufacturing, weld, finishing, lubrication, wiring, side rails → Manufacturing defect; install / assembly → Installation; misunderstanding / awareness / video → Communication gap; "no issue" → No issue found; blank or "-" → RCA not recorded.</li>
+      <li><b>Owner</b>: transit → Logistics; wrong dispatch → Warehouse; manufacturing, moisture and missing parts → Vendor / factory; installation → Installation / CRM; communication → CX.</li>
+      <li><b>Sales</b>: EasyEcom orders (Snowflake table SLEEPYCAT_DB_EASYECOM_FACT_ITEMS) from 1 Oct 2026 for Ohayo, Katachi, Accacia, Taurus and recliner SKUs, all channels; stock transfers (STN) and cancelled orders left out. Units = ordered qty minus cancelled; for beds shipped as Part 1/2/3 only Part 1 is counted. Sales value = selling price incl. GST, all parts. Snapshot in sales.json.</li>
+      <li><b>Complaint rate</b>: complaints on beds, bedside tables and recliners ÷ units sold in the same filters.</li>
+      <li><b>Product</b>: read from the SKU, else from the issue or email subject. <b>Vendor</b>: NXTWOOD / nxtwood / NXT WOOD are one vendor, as are ART ZONE / ARTZONE.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="data.js"></script>
+<script src="dash.js"></script>
+<script src="calcs.js"></script>
+<script src="draw.js"></script>
+<script>dash.start();</script>
+</body>
+</html>
