@@ -233,7 +233,7 @@
     const d = ready(el, 'by_resolution');
     if (notOk(el, d, 'Resolution types')) return;
     hbar(el, d.data.map((r) => ({
-      label: r.Resolution, value: r.Complaints, color: RES_C[r.Resolution] || dash.colors[0], note: `${r['Share %']}%`,
+      label: r.Resolution, value: r.Complaints, color: RES_C[r.Resolution] || dash.colors[0],
     })), { aria: 'Complaints by how they were resolved', onClick: (row) => pickRes(row.label) });
   });
 
