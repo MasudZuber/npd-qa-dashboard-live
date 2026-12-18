@@ -197,7 +197,7 @@
     if (notOk(el, d, 'Root causes')) return;
     const rows = limit ? d.data.slice(0, limit) : d.data;
     hbar(el, rows.map((r) => ({
-      label: r['Root cause'], parts: parts(r), note: limit ? `${r['Share %']}%` : `${r['Share %']}% · cum ${r['Cumulative %']}%`,
+      label: r['Root cause'], parts: parts(r), note: limit ? undefined : `${r['Share %']}% · cum ${r['Cumulative %']}%`,
       tip: [r['Root cause'], `${r.Complaints} complaints (${r['Share %']}%)`, ...KEYS.map((k) => `${k}: ${r[k]}`)],
     })), { aria: 'Complaints by root cause, largest first', onClick: (row) => dash.setParams({ cause: dash.params().cause === row.label ? '' : row.label }) });
   };
