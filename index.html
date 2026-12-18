@@ -87,6 +87,7 @@
   .qa .pill.Solved { --pc: var(--qa-solved); } .qa .pill.Pending { --pc: var(--qa-pending); } .qa .pill.prog { --pc: var(--qa-prog); }
   .qa .mini { display: flex; height: 8px; width: 90px; border-radius: 4px; overflow: hidden; background: var(--cds-chart-grid); }
   .qa .mini span { display: block; height: 100%; }
+  .qa .res-tile .num { color: var(--tile-c, var(--color-fg)); }
   .qa .heat td.c { text-align: center; min-width: 48px; font-variant-numeric: tabular-nums; }
   .qa .heat th { white-space: normal; min-width: 72px; vertical-align: bottom; }
   .qa .empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
@@ -121,6 +122,7 @@
     <label>Vendor<select class="dash-select" data-draw="f-vendor" aria-label="Vendor"></select></label>
     <label>Root cause<select class="dash-select" data-draw="f-cause" aria-label="Root cause"></select></label>
     <label>Status<select class="dash-select" data-draw="f-status" aria-label="Status"></select></label>
+    <label>Resolution<select class="dash-select" data-draw="f-resolution" aria-label="Resolution"></select></label>
     <button class="btn" type="button" id="reset">Clear filters</button>
   </div>
 
@@ -130,6 +132,7 @@
     <button class="tab" role="tab" type="button" data-tab="rca" aria-selected="false">Root cause</button>
     <button class="tab" role="tab" type="button" data-tab="products" aria-selected="false">Products &amp; vendors</button>
     <button class="tab" role="tab" type="button" data-tab="open" aria-selected="false">Open cases</button>
+    <button class="tab" role="tab" type="button" data-tab="resolved" aria-selected="false">Resolution</button>
     <button class="tab" role="tab" type="button" data-tab="capa" aria-selected="false">Actions (CAPA)</button>
     <button class="tab" role="tab" type="button" data-tab="raw" aria-selected="false">Raw data</button>
   </div>
@@ -286,6 +289,50 @@
     </div>
   </section>
 
+  <section class="panel" id="resolved" role="tabpanel" hidden>
+    <p class="hint">How each escalation was closed out, read from the Replacment column (or, where that is blank, from the action written in "status"). <b>No defect</b> = checked and nothing wrong with the product, so no part or unit was sent. Click a tile to filter the whole page.</p>
+    <div class="tiles" id="res-tiles" data-draw="r-tiles"></div>
+    <div class="grid2">
+      <div class="card" id="res-mix">
+        <div class="head-row"><h2>Resolution mix</h2>
+          <div class="legend"><span><i class="sw-solved"></i>Solved</span><span><i class="sw-pending"></i>Pending</span><span><i class="sw-prog"></i>In progress</span></div></div>
+        <div class="chart" data-draw="c-res-mix" style="min-height: 140px"></div>
+      </div>
+      <div class="card" id="res-summary">
+        <h2>Resolution summary</h2>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Resolution</th><th class="n">Complaints</th><th class="n">Share %</th><th class="n">Avg TAT (days)</th><th>Top root cause</th><th>Top product</th></tr></thead>
+            <tbody data-draw="tb-res-summary"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="res-product">
+      <h2>Resolution by product</h2>
+      <div class="tw" data-draw="m-res-product"></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="res-cause">
+        <h2>Resolution by root cause</h2>
+        <div class="tw" data-draw="m-res-cause"></div>
+      </div>
+      <div class="card" id="res-month">
+        <h2>Resolution by month</h2>
+        <div class="tw" data-draw="m-res-month"></div>
+      </div>
+    </div>
+    <div class="card" id="res-table">
+      <h2>Every complaint and how it was resolved</h2>
+      <div class="tw tall">
+        <table>
+          <thead><tr><th>No</th><th>Resolution</th><th>Status</th><th>Month</th><th>Product</th><th>Root cause</th><th>Vendor</th><th class="n">TAT (days)</th><th>Action taken</th><th>Read from</th></tr></thead>
+          <tbody data-draw="tb-res"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section class="panel" id="capa" role="tabpanel" hidden>
     <p class="hint">From the RCA for Cx Complaint tab and the product feedback in Raw Sheet. The filters above don't apply here.</p>
     <div class="card" id="capa-table">
@@ -330,6 +377,7 @@
       <li><b>Month</b>: the Month column ("0ct" and "N0V" read as Oct and Nov). An Escalation Date more than a month away from it is treated as a typo and left out of ageing.</li>
       <li><b>Root cause</b>: keywords in RCA Status – transit / intragate / handling → In-transit damage; wrong or miss dispatch → Wrong dispatch; moisture / wet → Moisture; missing / packing / hardware → Missing parts; manufacturing, weld, finishing, lubrication, wiring, side rails → Manufacturing defect; install / assembly → Installation; misunderstanding / awareness / video → Communication gap; "no issue" → No issue found; blank or "-" → RCA not recorded.</li>
       <li><b>Owner</b>: transit → Logistics; wrong dispatch → Warehouse; manufacturing, moisture and missing parts → Vendor / factory; installation → Installation / CRM; communication → CX.</li>
+      <li><b>Resolution</b>: from the Replacment column – part / full replacement, tech visit, or "No Defect" (product checked, nothing wrong). Where it is blank, from the action in "status": "no defect / no issue found" → No defect; complete replacement → Full; correct SKU dispatched → Correct item sent; part, hardware, headboard, footboard dispatched → Part replacement; technician / tech visit → Tech visit. "In Process" in the column, or still open with nothing written → In process. Solved with nothing written → Not recorded.</li>
       <li><b>Sales</b>: EasyEcom orders (Snowflake table SLEEPYCAT_DB_EASYECOM_FACT_ITEMS) from 1 Oct 2026 for Ohayo, Katachi, Accacia, Taurus and recliner SKUs, all channels; stock transfers (STN) and cancelled orders left out. Units = ordered qty minus cancelled; for beds shipped as Part 1/2/3 only Part 1 is counted. Sales value = selling price incl. GST, all parts. Snapshot in sales.json.</li>
       <li><b>Complaint rate</b>: complaints on beds, bedside tables and recliners ÷ units sold in the same filters.</li>
       <li><b>Product</b>: read from the SKU, else from the issue or email subject. <b>Vendor</b>: NXTWOOD / nxtwood / NXT WOOD are one vendor, as are ART ZONE / ARTZONE.</li>

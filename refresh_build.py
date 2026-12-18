@@ -18,6 +18,9 @@ meta = lambda tab: [{"label": "Built by", "value": "Daily refresh scheduled task
 # 1. Escalations, as-is (headers trimmed of spaces only)
 esc = [r for r in S["CE Team x Escalations"]]
 hdr = [h.strip() for h in esc[0]]
+# The serial-number header (cell A1) is sometimes left blank in the sheet; it is the "No" column
+if hdr and hdr[0] == "" and "No" not in hdr:
+    hdr[0] = "No"
 for col in ("No", "Month", "Product SKU", "RCA Status", "Final Status", "Escalation Date"):
     if col not in hdr:
         sys.exit(f"Escalations header missing column: {col}")

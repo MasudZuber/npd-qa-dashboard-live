@@ -4,7 +4,7 @@
   const calcs = {}, draws = {}, listeners = [];
   const base = {};
   let cache = {};
-  let params = { month: '', category: '', product: '', vendor: '', cause: '', status: '' };
+  let params = { month: '', category: '', product: '', vendor: '', cause: '', status: '', resolution: '' };
 
   const compute = (id) => {
     if (id in cache) return cache[id];

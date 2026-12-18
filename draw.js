@@ -128,6 +128,7 @@
     ['f-vendor', 'vendor', 'vendors', 'All vendors'],
     ['f-cause', 'cause', 'causes', 'All root causes'],
     ['f-status', 'status', 'statuses', 'All statuses'],
+    ['f-resolution', 'resolution', 'resolutions', 'All resolutions'],
   ];
   FILTERS.forEach(([name, param, key, all]) => dash.draw(name, (sel) => {
     const d = dash.data('filter_options');
@@ -217,13 +218,100 @@
     });
   });
 
+  const RES_C = {
+    'Part replacement': dash.colors[0], 'Full replacement': 'var(--qa-pending)', 'Tech visit': dash.colors[2] || dash.colors[1],
+    'Correct item sent': dash.colors[3] || dash.colors[1], 'No defect': 'var(--qa-solved)', 'In process': 'var(--qa-prog)', 'Not recorded': 'var(--cds-chart-muted)',
+  };
+  const RES_NOTE = {
+    'Part replacement': 'Part sent to customer', 'Full replacement': 'Whole unit replaced', 'Tech visit': 'Technician visited / fixed',
+    'Correct item sent': 'Wrong item, right one sent', 'No defect': 'Checked – nothing wrong', 'In process': 'Still being worked on', 'Not recorded': 'Closed, action not logged',
+  };
+  const resOrder = () => window.QA_RES_ORDER || Object.keys(RES_C);
+  const pickRes = (r) => dash.setParams({ resolution: dash.params().resolution === r ? '' : r });
+
   dash.draw('c-resolution', (el) => {
     const d = ready(el, 'by_resolution');
     if (notOk(el, d, 'Resolution types')) return;
     hbar(el, d.data.map((r) => ({
-      label: r.Resolution, value: r.Complaints, color: r.Resolution === 'Not recorded' ? 'var(--cds-chart-muted)' : dash.colors[0],
-    })), { aria: 'Complaints by how they were resolved' });
+      label: r.Resolution, value: r.Complaints, color: RES_C[r.Resolution] || dash.colors[0], note: `${r['Share %']}%`,
+    })), { aria: 'Complaints by how they were resolved', onClick: (row) => pickRes(row.label) });
   });
+
+  dash.draw('c-res-mix', (el) => {
+    const d = ready(el, 'by_resolution');
+    if (notOk(el, d, 'Resolution types')) return;
+    hbar(el, d.data.map((r) => ({
+      label: r.Resolution, parts: parts(r), note: `${r['Share %']}%`,
+      tip: [r.Resolution, `${r.Complaints} complaints (${r['Share %']}%)`, ...KEYS.map((k) => `${k}: ${r[k]}`), `Avg TAT: ${r['Avg TAT (days)'] ?? '—'} days`],
+    })), { aria: 'Complaints by resolution, split by status', onClick: (row) => pickRes(row.label) });
+  });
+
+  dash.draw('r-tiles', (el) => {
+    const d = ready(el, 'by_resolution');
+    if (notOk(el, d, 'Resolution types')) return;
+    if (!d.data.length) return note(el, 'No complaints for these filters.');
+    const cur = dash.params().resolution || '';
+    el.replaceChildren(...d.data.map((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile res-tile';
+      b.style.setProperty('--tile-c', RES_C[r.Resolution] || 'var(--color-border-line)');
+      b.setAttribute('aria-pressed', String(cur === r.Resolution));
+      const where = `Resolution=${encodeURIComponent(r.Resolution)}`;
+      const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = r.Resolution;
+      const num = document.createElement('div'); num.className = 'num'; num.textContent = fmt(r.Complaints);
+      num.setAttribute('data-source', 'by_resolution'); num.setAttribute('data-field', 'Complaints'); num.setAttribute('data-where', where);
+      const nt = document.createElement('div'); nt.className = 'note';
+      const sh = document.createElement('span'); sh.textContent = `${r['Share %']}`;
+      sh.setAttribute('data-source', 'by_resolution'); sh.setAttribute('data-field', 'Share %'); sh.setAttribute('data-where', where);
+      nt.append(sh, `% · ${RES_NOTE[r.Resolution] || ''}`);
+      b.append(lbl, num, nt);
+      b.addEventListener('click', () => pickRes(r.Resolution));
+      return b;
+    }));
+  });
+
+  // Matrix of <rowKey> × resolution, cells shaded by count
+  const resMatrix = (name, id, rowKey, what, sortRows) => dash.draw(name, (el) => {
+    const d = ready(el, id);
+    if (notOk(el, d, what)) return;
+    if (!d.data.length) return note(el, 'No complaints for these filters.');
+    el.replaceChildren();
+    const cols = resOrder().filter((r) => d.data.some((x) => x.Resolution === r));
+    const rowTot = d3.rollups(d.data, (v) => d3.sum(v, (r) => r.Complaints), (r) => r[rowKey]);
+    const rows = sortRows ? sortRows(rowTot) : rowTot.sort((a, b) => b[1] - a[1]);
+    const max = d3.max(d.data, (r) => r.Complaints) || 1;
+    const look = new Map(d.data.map((r) => [`${r[rowKey]}|${r.Resolution}`, r.Complaints]));
+    const table = document.createElement('table');
+    table.className = 'heat';
+    const hr = table.createTHead().insertRow();
+    [rowKey, ...cols, 'Total'].forEach((h, i, a) => { const th = document.createElement('th'); th.textContent = h; if (i === a.length - 1) th.className = 'n'; hr.append(th); });
+    const tb = table.createTBody();
+    rows.forEach(([k, tot]) => {
+      const tr = tb.insertRow();
+      const td0 = tr.insertCell(); td0.textContent = k; td0.style.whiteSpace = 'nowrap';
+      cols.forEach((c) => {
+        const n = look.get(`${k}|${c}`) || 0;
+        const td = tr.insertCell();
+        td.className = 'c';
+        if (!n) return;
+        td.textContent = n;
+        td.setAttribute('data-source', id);
+        td.setAttribute('data-field', 'Complaints');
+        td.setAttribute('data-where', `${encodeURIComponent(rowKey)}=${encodeURIComponent(k)}&Resolution=${encodeURIComponent(c)}`);
+        const pct = Math.round(15 + 70 * (n / max));
+        td.style.background = `color-mix(in srgb, ${RES_C[c] || dash.colors[0]} ${pct}%, transparent)`;
+        if (pct > 55) td.style.color = 'var(--color-bg)';
+      });
+      const tdT = tr.insertCell(); tdT.className = 'n'; tdT.textContent = tot; tdT.style.fontWeight = '500';
+    });
+    el.append(table);
+  });
+  resMatrix('m-res-product', 'res_by_product', 'Product', 'Product × resolution');
+  resMatrix('m-res-cause', 'res_by_cause', 'Root cause', 'Root cause × resolution');
+  const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  const monKey = (m) => { const p = String(m).split(' '); return p.length === 2 && MON[p[0]] ? Number(p[1]) * 100 + MON[p[0]] : 999999; };
+  resMatrix('m-res-month', 'res_by_month', 'Month', 'Month × resolution', (rt) => rt.sort((a, b) => monKey(a[0]) - monKey(b[0])));
 
   dash.draw('c-ageing', (el) => {
     const d = ready(el, 'open_ageing');
@@ -258,6 +346,9 @@
         td.className = 'c';
         if (!n) return;
         td.textContent = n;
+        td.setAttribute('data-source', 'heat');
+        td.setAttribute('data-field', 'Complaints');
+        td.setAttribute('data-where', `Product=${encodeURIComponent(p)}&Root%20cause=${encodeURIComponent(c)}`);
         const pct = Math.round(15 + 70 * (n / max));
         td.style.background = `color-mix(in srgb, ${dash.colors[0]} ${pct}%, transparent)`;
         if (pct > 55) td.style.color = 'var(--color-bg)';
@@ -311,6 +402,8 @@
   fillTable('tb-product', 'by_product', [{ f: 'Product' }, { f: 'Complaints', n: 1, mini: 1 }, { f: 'Open', n: 1 }, { f: 'Full replacements', n: 1 }, { f: 'Top root cause' }]);
   fillTable('tb-vendor', 'by_vendor', [{ f: 'Vendor' }, { f: 'Complaints', n: 1, mini: 1 }, { f: 'Open', n: 1 }, { f: 'Solved %', n: 1 }, { f: 'Top root cause' }]);
   fillTable('tb-open', 'open_list', [{ f: 'No' }, { f: 'Status', pill: 1 }, { f: 'Age (days)', n: 1, bad: 1 }, { f: 'Escalated' }, { f: 'Product' }, { f: 'Root cause' }, { f: 'Vendor' }, { f: 'Action taken', wrap: 1 }], 'No');
+  fillTable('tb-res-summary', 'by_resolution', [{ f: 'Resolution' }, { f: 'Complaints', n: 1, mini: 1 }, { f: 'Share %', n: 1 }, { f: 'Avg TAT (days)', n: 1 }, { f: 'Top root cause' }, { f: 'Top product' }], 'Resolution');
+  fillTable('tb-res', 'res_list', [{ f: 'No' }, { f: 'Resolution' }, { f: 'Status', pill: 1 }, { f: 'Month' }, { f: 'Product' }, { f: 'Root cause' }, { f: 'Vendor' }, { f: 'TAT (days)', n: 1 }, { f: 'Action taken', wrap: 1 }, { f: 'Resolution read from' }], 'No');
   fillTable('tb-capa', 'capa', [{ f: 'Ref' }, { f: 'Category' }, { f: 'Root cause group' }, { f: 'Issue', wrap: 1 }, { f: 'Corrective action', wrap: 1 }, { f: 'Implemented' }]);
   fillTable('tb-fb', 'fb_rows', [{ f: 'Ref' }, { f: 'Product' }, { f: 'Issue' }, { f: 'Customers', n: 1 }, { f: 'What customers reported', wrap: 1 }, { f: 'RCA / corrective action', wrap: 1 }, { f: 'Owner' }, { f: 'Action month' }]);
 
@@ -324,10 +417,11 @@
     head.replaceChildren(...cols.map((c) => { const th = document.createElement('th'); th.textContent = c; return th; }));
     for (const r of d.data) {
       const tr = tb.insertRow();
+      tr.dataset.key = encodeURIComponent(r.No ?? '');
       for (const c of cols) {
         const td = tr.insertCell();
         td.textContent = r[c] == null ? '' : String(r[c]);
-        if (c === 'EMail Subject Line' || c === 'Customer place' || c === 'status') td.className = 'wrap';
+        if (c === 'EMail Subject Line' || c === 'RCA Status' || c === 'status') td.className = 'wrap';
       }
     }
   });
@@ -370,6 +464,7 @@
     if (!list.length) return msg('Nothing here for these filters.');
     for (const r of list) {
       const tr = tb.insertRow();
+      tr.dataset.key = encodeURIComponent(r[cols[0].f] ?? '');
       for (const c of cols) {
         const td = tr.insertCell();
         const v = r[c.f];

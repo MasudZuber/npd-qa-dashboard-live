@@ -5,7 +5,7 @@ OUTDIR holds escalations.csv, rca_summary.json and feedback_capa.json from refre
 sales.json (EasyEcom snapshot) is read from this folder.
 
 This repo is public, so customer details are removed here before anything is written:
-the Customer Name, Customer place (address / phone), Tracking ID and ORDER ID columns are dropped,
+the Customer Name, Customer Address / Customer place (address and phone), any contact or phone column, Tracking ID and ORDER ID columns are dropped,
 and order IDs, ticket numbers and phone numbers inside any other text are replaced with [removed].
 """
 import csv, json, datetime, pathlib, re, sys
@@ -13,7 +13,8 @@ import csv, json, datetime, pathlib, re, sys
 here = pathlib.Path(__file__).resolve().parent
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "out")
 
-DROP = {"Customer Name", "Customer place", "Tracking ID", "ORDER ID"}
+DROP = {"Customer Name", "Customer place", "Customer Address", "Customer Contact", "Contact", "Phone", "Mobile",
+        "Tracking ID", "ORDER ID", "Order ID"}
 KEEP_AS_IS = {"Escalation Date", "Resolved Date", "No", "Qty"}
 ID = re.compile(r"(?:POS-?\s?[A-Z][A-Z0-9]*-\s?|OID-|PI)?\d{5,}(?:_R)?")
 

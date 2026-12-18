@@ -1,5 +1,7 @@
 // Cleans the escalation log and works out every figure on the page.
 (function () {
+  const RES_ORDER = ['Part replacement', 'Full replacement', 'Tech visit', 'Correct item sent', 'No defect', 'In process', 'Not recorded'];
+  window.QA_RES_ORDER = RES_ORDER;
   dash.calc('complaints', {
     title: 'Complaints (cleaned)',
     description: 'One row per logged escalation, with month, product, root cause, owner, vendor, resolution and status tidied into fixed groups.',
@@ -93,12 +95,20 @@
         const vendor = /nxt|nex/.test(v) ? 'NXTWOOD' : /art/.test(v) ? 'ARTZONE' : /factory/.test(v) ? 'Factory'
           : /lital/.test(v) ? 'Lital Nap' : /lns/.test(v) ? 'LNS' : blank(v) ? 'Not recorded' : (get(r, 'Vendor') || get(r, 'Vendore'));
 
+        // Resolution: the Replacment column decides; where it is blank, the action written in "status" does
         const rep = get(r, 'Replacment').toLowerCase(), st = get(r, 'status').toLowerCase();
-        const resolution = /part/.test(rep) ? 'Part replacement' : /full/.test(rep) ? 'Full replacement' : /tech/.test(rep) ? 'Tech visit'
+        const fromCol = /in proc|in prog/.test(rep) ? 'In process' : /no ?defect|no issue/.test(rep) ? 'No defect' : /part/.test(rep) ? 'Part replacement' : /full|complete/.test(rep) ? 'Full replacement'
+          : /tech/.test(rep) ? 'Tech visit' : null;
+        const fromText = /no defect|no is+ue/.test(st) ? 'No defect'
           : /complete replacement|full replac/.test(st) ? 'Full replacement'
+          : /correct sku|correct item|right sku/.test(st) ? 'Correct item sent'
+          : /part replac|hardware|side panel|headboard|foot ?board|adapter|beam/.test(st) ? 'Part replacement'
           : /technician|tech visit/.test(st) ? 'Tech visit'
-          : /part replac|hardware|support|side panel|rod|headboard|foot ?board|adapter|beam/.test(st) ? 'Part replacement'
-          : 'Not recorded';
+          : null;
+        const fin0 = get(r, 'Final Status').toLowerCase();
+        const solved0 = fin0 === 'done' || fin0 === 'resolved';
+        const resolution = fromCol || fromText || (solved0 ? 'Not recorded' : 'In process');
+        const resolutionFrom = fromCol ? 'Replacment column' : fromText ? 'Action text (status)' : '—';
 
         const mk = monthKey(get(r, 'Month'));
         let escalated = parseDate(esc);
@@ -126,6 +136,7 @@
           'Owner area': OWNER[rc],
           Vendor: vendor,
           Resolution: resolution,
+          'Resolution read from': resolutionFrom,
           Status: status,
           'Action taken': get(r, 'status'),
           Escalated: escalated,
@@ -150,6 +161,7 @@
       return [{
         months: uniq('Month', 'MonthKey'), categories: uniq('Category'), products: uniq('Product'),
         vendors: [...new Set(complaints.map((c) => c.Vendor))].sort(), causes: [...new Set(complaints.map((c) => c['Root cause']))].sort(), statuses: ['Solved', 'Pending', 'In progress'].filter((s) => complaints.some((c) => c.Status === s)),
+        resolutions: RES_ORDER.filter((s) => complaints.some((c) => c.Resolution === s)),
       }];
     },
   });
@@ -162,7 +174,8 @@
       const p = dash.params();
       return complaints.filter((c) =>
         (!p.month || c.Month === p.month) && (!p.category || c.Category === p.category) && (!p.vendor || c.Vendor === p.vendor)
-        && (!p.product || c.Product === p.product) && (!p.cause || c['Root cause'] === p.cause) && (!p.status || c.Status === p.status));
+        && (!p.product || c.Product === p.product) && (!p.cause || c['Root cause'] === p.cause) && (!p.status || c.Status === p.status)
+        && (!p.resolution || c.Resolution === p.resolution));
     },
   });
 
@@ -298,9 +311,60 @@
 
   dash.calc('by_resolution', {
     title: 'How complaints were resolved',
+    description: 'Complaints in view by resolution type (part / full replacement, tech visit, correct item sent, no defect), with status split, share and average turnaround.',
     inputs: ['cf'],
-    fn: (complaints) => [...groupBy(complaints, 'Resolution')].map(([k, v]) => ({ Resolution: k, Complaints: v.length }))
-      .sort((a, b) => b.Complaints - a.Complaints),
+    fn: (complaints) => {
+      const total = complaints.length || 1;
+      return [...groupBy(complaints, 'Resolution')].map(([k, v]) => {
+        const tat = v.filter((c) => c['TAT (days)'] != null);
+        return {
+          Resolution: k, Complaints: v.length, ...split(v),
+          'Share %': Math.round((v.length / total) * 100),
+          'Avg TAT (days)': tat.length ? Math.round((tat.reduce((s, c) => s + c['TAT (days)'], 0) / tat.length) * 10) / 10 : null,
+          'Top root cause': top(v, 'Root cause'),
+          'Top product': top(v, 'Product'),
+        };
+      }).sort((a, b) => RES_ORDER.indexOf(a.Resolution) - RES_ORDER.indexOf(b.Resolution));
+    },
+  });
+
+  const crossRes = (complaints, key) => {
+    const m = new Map();
+    for (const c of complaints) {
+      const k = `${c[key]}|${c.Resolution}`;
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    return [...m].map(([k, n]) => ({ [key]: k.split('|')[0], Resolution: k.split('|')[1], Complaints: n }));
+  };
+  dash.calc('res_by_product', {
+    title: 'Product × resolution',
+    description: 'Complaint count for each product and resolution type.',
+    inputs: ['cf'],
+    fn: (complaints) => crossRes(complaints, 'Product'),
+  });
+  dash.calc('res_by_cause', {
+    title: 'Root cause × resolution',
+    description: 'Complaint count for each root cause and resolution type.',
+    inputs: ['cf'],
+    fn: (complaints) => crossRes(complaints, 'Root cause'),
+  });
+  dash.calc('res_by_month', {
+    title: 'Month × resolution',
+    description: 'Complaint count for each month and resolution type.',
+    inputs: ['cf'],
+    fn: (complaints) => crossRes(complaints, 'Month'),
+  });
+
+  dash.calc('res_list', {
+    title: 'Complaints with their resolution',
+    description: 'Every complaint in view with how it was resolved, in resolution order.',
+    inputs: ['cf'],
+    fn: (complaints) => complaints.slice()
+      .sort((a, b) => RES_ORDER.indexOf(a.Resolution) - RES_ORDER.indexOf(b.Resolution) || Number(a.No) - Number(b.No))
+      .map((c) => ({
+        No: c.No, Resolution: c.Resolution, Status: c.Status, Month: c.Month, Product: c.Product, 'Root cause': c['Root cause'],
+        Vendor: c.Vendor, 'TAT (days)': c['TAT (days)'], 'Action taken': c['Action taken'], 'Resolution read from': c['Resolution read from'],
+      })),
   });
 
   dash.calc('open_list', {
@@ -343,6 +407,7 @@
   });
 
   // ---- EasyEcom sales (snapshot in sales.json) --------------------------
+
   dash.calc('sales_f', {
     title: 'Sales in view',
     description: 'EasyEcom sales narrowed to the month, category and product filters (vendor, root cause and status do not apply to sales).',
