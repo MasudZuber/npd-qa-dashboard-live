@@ -481,4 +481,33 @@
   fillRateTable('tb-ov-cat', 'rate_by_category', [{ f: 'Category' }, { f: 'Units sold', n: 1 }, { f: 'Sales value', n: 1, money: 1 }, { f: 'Complaints', n: 1 }, { f: 'Open', n: 1 }, { f: 'Complaint rate %', n: 1, pct: 1 }], true);
   fillRateTable('tb-rate-month', 'rate_by_month', [{ f: 'Month' }, { f: 'Units sold', n: 1 }, { f: 'Sales value', n: 1, money: 1 }, { f: 'Complaints', n: 1 }, { f: 'Complaint rate %', n: 1, pct: 1 }]);
   fillRateTable('tb-rate-prod', 'rate_by_product', [{ f: 'Product' }, { f: 'Category' }, { f: 'Units sold', n: 1 }, { f: 'Sales value', n: 1, money: 1 }, { f: 'Complaints', n: 1 }, { f: 'Open', n: 1 }, { f: 'Complaint rate %', n: 1, pct: 1 }]);
+
+  // ---- manual refresh -----------------------------------------------------
+  const RF = ['escalations', 'rca_summary', 'feedback_capa', 'sales'];
+  for (const id of RF) {
+    dash.draw(`rf-n-${id}`, (el) => {
+      const d = dash.data(id);
+      el.textContent = d.status === 'ok' && Array.isArray(d.data) ? fmt(d.data.length) : '—';
+    });
+  }
+  dash.draw('rf-built', (el) => { el.textContent = (window.QA_DATA || {}).builtAt || 'unknown'; });
+
+  const rfMsg = (text, bad) => {
+    document.querySelectorAll('.qa #refresh-msg').forEach((p) => {
+      p.textContent = text;
+      p.hidden = !text;
+      p.classList.toggle('bad', !!bad);
+    });
+  };
+  document.querySelectorAll('.qa #refresh-all').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    rfMsg('Checking…');
+    try {
+      const { changed, builtAt } = await dash.refreshData();
+      rfMsg(changed ? `Updated — this snapshot was built ${builtAt}.` : `Already current — latest snapshot was built ${builtAt}.`);
+    } catch (e) {
+      rfMsg(`Couldn't check for new data: ${e.message}`, true);
+    }
+    b.disabled = false;
+  }));
 })();

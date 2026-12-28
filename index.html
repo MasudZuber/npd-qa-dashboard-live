@@ -81,7 +81,7 @@
   .qa td { padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
   .qa td.n, .qa th.n { text-align: right; }
   .qa td.wrap { min-width: 200px; max-width: 420px; white-space: pre-line; }
-  .qa td.bad { color: var(--qa-pending); font-weight: var(--cds-font-weight-medium); }
+  .qa td.bad, .qa .hint.bad { color: var(--qa-pending); font-weight: var(--cds-font-weight-medium); }
   .qa .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap;
               background: color-mix(in srgb, var(--pc) 14%, transparent); color: var(--pc); }
   .qa .pill.Solved { --pc: var(--qa-solved); } .qa .pill.Pending { --pc: var(--qa-pending); } .qa .pill.prog { --pc: var(--qa-prog); }
@@ -135,6 +135,7 @@
     <button class="tab" role="tab" type="button" data-tab="resolved" aria-selected="false">Resolution</button>
     <button class="tab" role="tab" type="button" data-tab="capa" aria-selected="false">Actions (CAPA)</button>
     <button class="tab" role="tab" type="button" data-tab="raw" aria-selected="false">Raw data</button>
+    <button class="tab" role="tab" type="button" data-tab="refresh" aria-selected="false">Refresh</button>
   </div>
 
   <section class="panel" id="overview" role="tabpanel">
@@ -365,6 +366,31 @@
           <tbody data-draw="tb-raw"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <section class="panel" id="refresh" role="tabpanel" hidden>
+    <div class="card" id="refresh-now">
+      <div class="head-row">
+        <h2>Manual refresh</h2>
+        <button class="btn" type="button" id="refresh-all">Check for new data</button>
+      </div>
+      <p class="hint">This page is a snapshot, rebuilt from the NPD - QA (RCA) sheet every morning at 09:30 and committed to GitHub. It does not read the sheet itself, so it only moves when that rebuild lands. Use this to pull the newest snapshot without a hard reload — GitHub Pages caches, so a plain refresh can keep showing the old one.</p>
+      <p class="hint" id="refresh-msg" hidden></p>
+      <div class="tw">
+        <table>
+          <thead><tr>
+            <th>Source</th><th>Comes from</th><th>Rows in this snapshot</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>CE Team x Escalations</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-escalations">—</td></tr>
+            <tr><td>RCA for Cx Complaint</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-rca_summary">—</td></tr>
+            <tr><td>Product feedback issues (Raw Sheet)</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-feedback_capa">—</td></tr>
+            <tr><td>EasyEcom sales</td><td>Snowflake snapshot (sales.json)</td><td class="n" data-draw="rf-n-sales">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="stamp">Snapshot built: <span data-draw="rf-built">—</span></p>
     </div>
   </section>
 

@@ -42,6 +42,23 @@
     resetParams: () => { Object.keys(params).forEach((k) => { params[k] = ''; }); render(); },
     onData: (f) => listeners.push(f),
     setLink: (id) => { history.replaceState(null, '', `#${id}`); },
+    // Re-fetch data.js past the CDN cache and redraw, without a page reload.
+    // Returns {changed, builtAt}; throws if the file can't be read or parsed.
+    refreshData: async () => {
+      const r = await fetch(`data.js?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(`data.js came back ${r.status}`);
+      const scope = {};
+      new Function('window', await r.text())(scope);
+      const D = scope.QA_DATA;
+      if (!D || !Array.isArray(D.escalations)) throw new Error('data.js did not parse');
+      const was = (window.QA_DATA || {}).builtAt;
+      window.QA_DATA = D;
+      ['escalations', 'rca_summary', 'feedback_capa', 'sales'].forEach((k) => { base[k] = D[k] || []; });
+      const stamp = document.getElementById('built-at');
+      if (stamp) stamp.textContent = D.builtAt || 'unknown';
+      render();
+      return { changed: D.builtAt !== was, builtAt: D.builtAt || 'unknown' };
+    },
     start: () => {
       const D = window.QA_DATA || {};
       ['escalations', 'rca_summary', 'feedback_capa', 'sales'].forEach((k) => { base[k] = D[k] || []; });
