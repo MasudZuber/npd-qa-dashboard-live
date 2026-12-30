@@ -19,8 +19,12 @@ meta = lambda tab: [{"label": "Built by", "value": "Daily refresh scheduled task
 esc = [r for r in S["CE Team x Escalations"]]
 hdr = [h.strip() for h in esc[0]]
 # The serial-number header (cell A1) is sometimes left blank in the sheet; it is the "No" column
-if hdr and hdr[0] == "" and "No" not in hdr:
+# (whatever A1 says, the column just before Month is taken as No)
+if "No" not in hdr and hdr[1:2] == ["Month"]:
     hdr[0] = "No"
+# The warehouse return column is sometimes headed "Category" too; it must not replace the real Category
+if hdr.count("Category") > 1 and "RVP in Wareshouse" not in hdr:
+    hdr[len(hdr) - 1 - hdr[::-1].index("Category")] = "RVP in Wareshouse"
 for col in ("No", "Month", "Product SKU", "RCA Status", "Final Status", "Escalation Date"):
     if col not in hdr:
         sys.exit(f"Escalations header missing column: {col}")
@@ -79,7 +83,7 @@ used_cols = ["Category", "Sub-Category", "Product SKU", "Escalation Date", "RCA 
              "Customer escalation issue", "ORDER ID", "EMail Subject Line"]
 counts = {"Solved": 0, "Pending": 0, "In progress": 0}
 for r in esc[1:]:
-    if not any(cell(r, k) not in ("", "-") for k in used_cols):
+    if sum(cell(r, k) not in ("", "-") for k in used_cols) < 2:  # one lone cell is a stray entry
         continue
     fin, rem = cell(r, "Final Status").lower(), cell(r, "Remarks").lower()
     s = "Solved" if fin in ("done", "resolved") else "Pending" if fin == "pending" or rem == "pending" else "In progress"

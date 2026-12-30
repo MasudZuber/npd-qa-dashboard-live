@@ -67,7 +67,7 @@
         const cat = get(r, 'Category'), sub = get(r, 'Sub-Category'), sku = get(r, 'Product SKU');
         const issue = get(r, 'Customer escalation issue'), rca = get(r, 'RCA Status');
         const esc = get(r, 'Escalation Date');
-        const used = [cat, sub, sku, esc, rca, get(r, 'status'), issue, get(r, 'ORDER ID'), get(r, 'EMail Subject Line')].some((v) => !blank(v));
+        const used = [cat, sub, sku, esc, rca, get(r, 'status'), issue, get(r, 'ORDER ID'), get(r, 'EMail Subject Line')].filter((v) => !blank(v)).length > 1; // one lone cell is a stray entry, not a complaint
         if (!used) continue;
 
         // The SKU decides category and product when it names one; otherwise fall back to the issue and email subject

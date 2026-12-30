@@ -197,7 +197,7 @@
     if (notOk(el, d, 'Root causes')) return;
     const rows = limit ? d.data.slice(0, limit) : d.data;
     hbar(el, rows.map((r) => ({
-      label: r['Root cause'], parts: parts(r), note: limit ? undefined : `${r['Share %']}% · cum ${r['Cumulative %']}%`,
+      label: r['Root cause'], parts: parts(r), note: limit ? `(${r['Share %']}%)` : `(${r['Share %']}%, cum ${r['Cumulative %']}%)`,
       tip: [r['Root cause'], `${r.Complaints} complaints (${r['Share %']}%)`, ...KEYS.map((k) => `${k}: ${r[k]}`)],
     })), { aria: 'Complaints by root cause, largest first', onClick: (row) => dash.setParams({ cause: dash.params().cause === row.label ? '' : row.label }) });
   };
@@ -233,7 +233,7 @@
     const d = ready(el, 'by_resolution');
     if (notOk(el, d, 'Resolution types')) return;
     hbar(el, d.data.map((r) => ({
-      label: r.Resolution, value: r.Complaints, color: RES_C[r.Resolution] || dash.colors[0],
+      label: r.Resolution, value: r.Complaints, color: RES_C[r.Resolution] || dash.colors[0], note: `(${r['Share %']}%)`,
     })), { aria: 'Complaints by how they were resolved', onClick: (row) => pickRes(row.label) });
   });
 
@@ -241,7 +241,7 @@
     const d = ready(el, 'by_resolution');
     if (notOk(el, d, 'Resolution types')) return;
     hbar(el, d.data.map((r) => ({
-      label: r.Resolution, parts: parts(r), note: `${r['Share %']}%`,
+      label: r.Resolution, parts: parts(r), note: `(${r['Share %']}%)`,
       tip: [r.Resolution, `${r.Complaints} complaints (${r['Share %']}%)`, ...KEYS.map((k) => `${k}: ${r[k]}`), `Avg TAT: ${r['Avg TAT (days)'] ?? '—'} days`],
     })), { aria: 'Complaints by resolution, split by status', onClick: (row) => pickRes(row.label) });
   });
@@ -264,7 +264,7 @@
       const nt = document.createElement('div'); nt.className = 'note';
       const sh = document.createElement('span'); sh.textContent = `${r['Share %']}`;
       sh.setAttribute('data-source', 'by_resolution'); sh.setAttribute('data-field', 'Share %'); sh.setAttribute('data-where', where);
-      nt.append(sh, `% · ${RES_NOTE[r.Resolution] || ''}`);
+      nt.append('(', sh, `%) · ${RES_NOTE[r.Resolution] || ''}`);
       b.append(lbl, num, nt);
       b.addEventListener('click', () => pickRes(r.Resolution));
       return b;
@@ -482,32 +482,47 @@
   fillRateTable('tb-rate-month', 'rate_by_month', [{ f: 'Month' }, { f: 'Units sold', n: 1 }, { f: 'Sales value', n: 1, money: 1 }, { f: 'Complaints', n: 1 }, { f: 'Complaint rate %', n: 1, pct: 1 }]);
   fillRateTable('tb-rate-prod', 'rate_by_product', [{ f: 'Product' }, { f: 'Category' }, { f: 'Units sold', n: 1 }, { f: 'Sales value', n: 1, money: 1 }, { f: 'Complaints', n: 1 }, { f: 'Open', n: 1 }, { f: 'Complaint rate %', n: 1, pct: 1 }]);
 
-  // ---- manual refresh -----------------------------------------------------
+  // ---- refresh tab --------------------------------------------------------
   const RF = ['escalations', 'rca_summary', 'feedback_capa', 'sales'];
-  for (const id of RF) {
-    dash.draw(`rf-n-${id}`, (el) => {
-      const d = dash.data(id);
-      el.textContent = d.status === 'ok' && Array.isArray(d.data) ? fmt(d.data.length) : '—';
+  const when = (d) => (d ? d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'time not known');
+  const isLive = () => !!(window.QA_LIVE_URL || '').trim();
+  RF.forEach((id) => {
+    dash.draw(`rf-n-${id}`, (el) => { const d = dash.data(id); el.textContent = d.status === 'ok' ? fmt(d.data.length) : '—'; });
+    dash.draw(`rf-${id}`, (el) => {
+      const s = dash.source(id) || {};
+      el.textContent = s.busy ? 'Reading…' : s.error ? `Couldn't refresh: ${s.error}. Showing the last figures.` : `${s.from} · ${when(s.at)}`;
+      el.classList.toggle('bad', !!s.error);
     });
-  }
-  dash.draw('rf-built', (el) => { el.textContent = (window.QA_DATA || {}).builtAt || 'unknown'; });
-
-  const rfMsg = (text, bad) => {
-    document.querySelectorAll('.qa #refresh-msg').forEach((p) => {
-      p.textContent = text;
-      p.hidden = !text;
-      p.classList.toggle('bad', !!bad);
-    });
-  };
-  document.querySelectorAll('.qa #refresh-all').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    rfMsg('Checking…');
+  });
+  dash.draw('built-at', (el) => {
+    const s = dash.source('escalations') || {};
+    el.textContent = s.busy ? 'reading the sheet…' : `${s.from}, ${when(s.at)}`;
+  });
+  dash.draw('rf-mode', (el) => {
+    el.textContent = isLive()
+      ? 'The three sheet tabs are read live from the Google Sheet each time this page opens. Refresh reads them again now.'
+      : 'The live sheet link is not connected yet, so Refresh gets the newest snapshot saved on GitHub. To show today\'s sheet, load an Excel copy below.';
+  });
+  const msg = (text, bad) => document.querySelectorAll('.qa #refresh-msg').forEach((p) => { p.textContent = text; p.hidden = !text; p.classList.toggle('bad', !!bad); });
+  const run = async (ids, b) => { b.disabled = true; msg(''); await dash.refresh(ids); b.disabled = false; };
+  document.querySelectorAll('.qa [data-refresh]').forEach((b) => b.addEventListener('click', () => run([b.getAttribute('data-refresh')], b)));
+  document.querySelectorAll('.qa #refresh-all').forEach((b) => b.addEventListener('click', () => run(RF, b)));
+  document.querySelectorAll('.qa #rf-file').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    msg('Reading the file…');
     try {
-      const { changed, builtAt } = await dash.refreshData();
-      rfMsg(changed ? `Updated — this snapshot was built ${builtAt}.` : `Already current — latest snapshot was built ${builtAt}.`);
-    } catch (e) {
-      rfMsg(`Couldn't check for new data: ${e.message}`, true);
-    }
-    b.disabled = false;
+      await dash.loadFile(f);
+      msg(`Loaded ${dash.data('escalations').data.length} rows. Every tab now shows this file, on this screen only.`);
+      document.querySelectorAll('.qa #rf-save').forEach((b) => { b.disabled = false; });
+    } catch (e) { msg(`Couldn't read that file: ${e.message}`, true); }
+    inp.value = '';
+  }));
+  document.querySelectorAll('.qa #rf-save').forEach((b) => b.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([dash.dataJs()], { type: 'text/javascript' }));
+    a.download = 'data.js';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }));
 })();

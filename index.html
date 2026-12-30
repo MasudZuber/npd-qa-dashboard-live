@@ -40,6 +40,7 @@
   .qa .filters select { width: 100%; }
   .qa .btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 7px 12px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line);
              background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
+  .qa .btn:disabled { opacity: .5; cursor: default; }
   .qa .btn:hover { border-color: var(--color-fg-muted); }
 
   .qa .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
@@ -112,7 +113,7 @@
       Biggest root cause: <b data-draw="t-cause">—</b>
       (<b data-draw="t-share">—</b>%).
     </p>
-    <div class="stamp">Data built: <span id="built-at">—</span> · from the NPD - QA (RCA) Google Sheet and EasyEcom</div>
+    <div class="stamp">Data: <span data-draw="built-at">—</span> · from the NPD - QA (RCA) Google Sheet and EasyEcom</div>
   </header>
 
   <div class="filters" id="filters">
@@ -141,7 +142,7 @@
   <section class="panel" id="overview" role="tabpanel">
     <div class="tiles">
       <button class="tile" type="button" data-status="" id="tile-total"><div class="lbl">Total complaints</div><div class="num" data-draw="k-total">—</div><div class="note">Click a tile to filter</div></button>
-      <button class="tile t-solved" type="button" data-status="Solved" id="tile-solved"><div class="lbl">Solved</div><div class="num" data-draw="k-solved">—</div><div class="note"><span data-draw="k-solvedpct">—</span>% closed</div></button>
+      <button class="tile t-solved" type="button" data-status="Solved" id="tile-solved"><div class="lbl">Solved</div><div class="num" data-draw="k-solved">—</div><div class="note">(<span data-draw="k-solvedpct">—</span>% closed)</div></button>
       <button class="tile t-pending" type="button" data-status="Pending" id="tile-pending"><div class="lbl">Pending</div><div class="num" data-draw="k-pending">—</div><div class="note">Marked pending</div></button>
       <button class="tile t-prog" type="button" data-status="In progress" id="tile-prog"><div class="lbl">In progress</div><div class="num" data-draw="k-prog">—</div><div class="note">Status not marked yet</div></button>
       <button class="tile" type="button" id="tile-rate" data-goto="sales"><div class="lbl">Complaint rate</div><div class="num" data-draw="k-rate">—</div><div class="note">of <span data-draw="k-rate-units">—</span> units sold</div></button>
@@ -359,7 +360,7 @@
   <section class="panel" id="raw" role="tabpanel" hidden>
     <div class="card" id="raw-table">
       <h2>Raw data – CE Team x Escalations</h2>
-      <p class="hint">Every row and column of the tab exactly as logged. Not filtered or cleaned.</p>
+      <p class="hint">Every row of the tab as logged, not filtered or cleaned. This page is public, so customer name, address, order ID and tracking ID columns are left out, and ID and phone numbers inside text show as [removed].</p>
       <div class="tw tall">
         <table>
           <thead><tr></tr></thead>
@@ -373,31 +374,36 @@
     <div class="card" id="refresh-now">
       <div class="head-row">
         <h2>Manual refresh</h2>
-        <button class="btn" type="button" id="refresh-all">Check for new data</button>
+        <button class="btn" type="button" id="refresh-all">Refresh all sources</button>
       </div>
-      <p class="hint">This page is a snapshot, rebuilt from the NPD - QA (RCA) sheet every morning at 09:30 and committed to GitHub. It does not read the sheet itself, so it only moves when that rebuild lands. Use this to pull the newest snapshot without a hard reload — GitHub Pages caches, so a plain refresh can keep showing the old one.</p>
-      <p class="hint" id="refresh-msg" hidden></p>
+      <p class="hint" data-draw="rf-mode"></p>
       <div class="tw">
         <table>
-          <thead><tr>
-            <th>Source</th><th>Comes from</th><th>Rows in this snapshot</th>
-          </tr></thead>
+          <thead><tr><th>Source</th><th>Comes from</th><th class="n">Rows</th><th>State</th><th></th></tr></thead>
           <tbody>
-            <tr><td>CE Team x Escalations</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-escalations">—</td></tr>
-            <tr><td>RCA for Cx Complaint</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-rca_summary">—</td></tr>
-            <tr><td>Product feedback issues (Raw Sheet)</td><td>NPD - QA &amp; RCA Google Sheet</td><td class="n" data-draw="rf-n-feedback_capa">—</td></tr>
-            <tr><td>EasyEcom sales</td><td>Snowflake snapshot (sales.json)</td><td class="n" data-draw="rf-n-sales">—</td></tr>
+            <tr><td>CE Team x Escalations</td><td>NPD - QA (RCA) Google Sheet</td><td class="n" data-draw="rf-n-escalations">—</td><td data-draw="rf-escalations">—</td><td><button class="btn" type="button" data-refresh="escalations">Refresh</button></td></tr>
+            <tr><td>RCA for Cx Complaint</td><td>NPD - QA (RCA) Google Sheet</td><td class="n" data-draw="rf-n-rca_summary">—</td><td data-draw="rf-rca_summary">—</td><td><button class="btn" type="button" data-refresh="rca_summary">Refresh</button></td></tr>
+            <tr><td>Product feedback issues (Raw Sheet)</td><td>NPD - QA (RCA) Google Sheet</td><td class="n" data-draw="rf-n-feedback_capa">—</td><td data-draw="rf-feedback_capa">—</td><td><button class="btn" type="button" data-refresh="feedback_capa">Refresh</button></td></tr>
+            <tr><td>EasyEcom sales</td><td>Saved Snowflake export (sales.json)</td><td class="n" data-draw="rf-n-sales">—</td><td data-draw="rf-sales">—</td><td><button class="btn" type="button" data-refresh="sales">Refresh</button></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="stamp">Snapshot built: <span data-draw="rf-built">—</span></p>
+    </div>
+    <div class="card" id="refresh-file">
+      <h2>Load an Excel copy of the sheet</h2>
+      <p class="hint">In the Google Sheet choose File → Download → Microsoft Excel (.xlsx), then pick that file here. It is read inside your browser and not uploaded anywhere. To update the page for everyone, save data.js and upload it to the GitHub repo; customer names, addresses, order IDs and tracking IDs are left out of it.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center">
+        <input type="file" id="rf-file" accept=".xlsx" aria-label="Excel copy of the sheet">
+        <button class="btn" type="button" id="rf-save" disabled>Save data.js for GitHub</button>
+      </div>
+      <p class="hint" id="refresh-msg" role="status" style="margin: var(--cds-gap-sm) 0 0" hidden></p>
     </div>
   </section>
 
   <details id="definitions">
     <summary>How the figures are worked out</summary>
     <ul>
-      <li><b>Complaint</b>: a row in CE Team x Escalations with at least an email subject, category, SKU, date, issue, order ID, RCA or action filled in. Rows with only a serial number are skipped.</li>
+      <li><b>Complaint</b>: a row in CE Team x Escalations with at least two of email subject, category, SKU, date, issue, order ID, RCA and action filled in. Rows with only a serial number or one stray cell are skipped.</li>
       <li><b>Solved</b>: Final Status is "done" or "resolved". <b>Pending</b>: Final Status (or Remarks) is "pending". <b>In progress</b>: anything else – logged, but Final Status not marked yet.</li>
       <li><b>Age</b>: days from Escalation Date to today for open complaints.</li>
       <li><b>Month</b>: the Month column ("0ct" and "N0V" read as Oct and Nov). An Escalation Date more than a month away from it is treated as a typo and left out of ageing.</li>
@@ -412,7 +418,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="config.js"></script>
 <script src="data.js"></script>
+<script src="sheet.js"></script>
 <script src="dash.js"></script>
 <script src="calcs.js"></script>
 <script src="draw.js"></script>
